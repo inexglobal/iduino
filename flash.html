@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ลงโปรแกรม i-Duino R4 WiFi</title>
+<link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0b2b2a">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b2b2a;color:#eef4fb;font:16px/1.5 system-ui,"Noto Sans Thai",sans-serif}
+main{max-width:600px;margin:auto;padding:16px}a{color:#ffc145}h1{font-size:clamp(23px,6vw,30px);margin:12px 0 4px;color:#ffc145}h2{font-size:18px;margin:0 0 8px}
+section{background:#113c3a;border-radius:16px;padding:16px;margin-top:12px}p{margin:6px 0}
+button,.pick{font:inherit;min-height:48px;border:2px solid #2c7a73;border-radius:12px;background:#0b2b2a;color:#eef4fb;padding:8px 14px}
+.pick{display:block;text-align:center;border-style:dashed;cursor:pointer;overflow-wrap:anywhere}.pick.over{border-color:#ffc145}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input:focus-visible+.pick,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.go{width:100%;background:#ffc145;border-color:#ffc145;color:#0b2b2a;margin-top:8px}button:disabled{opacity:.45}[hidden]{display:none!important}
+progress{width:100%;height:18px;margin-top:12px;accent-color:#ffc145}#msg{font-size:18px}.bad{color:#ff9c94}.ok{color:#8ff0b8}
+pre{background:#051a1a;border-radius:10px;padding:10px;font-size:13px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}label.c{display:block;margin-top:10px}
+</style></head><body><main>
+<a href="./">กลับหน้าสั่งไฟ</a>
+<h1>ลงโปรแกรมผ่าน USB</h1><p>เลือกไฟล์ .bin แล้วส่งลงบอร์ด UNO R4 WiFi จากเบราว์เซอร์</p>
+<section id="no" class="bad" hidden>เบราว์เซอร์นี้ใช้พอร์ต USB ไม่ได้ ให้เปิดหน้านี้ด้วย Chrome หรือ Edge บนคอม และต้องเป็นลิงก์ https</section>
+<section><h2>1. เลือกโปรแกรม</h2><button id="in" class="go" style="margin:0 0 10px" hidden>ใช้โปรแกรมที่มากับแอป</button><input id="f" type="file" accept=".bin"><label for="f" class="pick" id="fl">เลือกไฟล์ .bin จากเครื่อง หรือลากมาวางที่นี่</label><p id="fi"></p>
+<details><summary>หาไฟล์ .bin จากไหน</summary><p>ใน Arduino IDE เลือกบอร์ด Arduino UNO R4 WiFi แล้วกด Sketch &gt; Export Compiled Binary ไฟล์จะอยู่ในโฟลเดอร์ build ข้างสเก็ตช์ ชื่อลงท้าย .ino.bin</p></details></section>
+<section><h2>2. ลงบอร์ด</h2><p>เสียบสาย USB และปิด Serial Monitor ก่อน โปรแกรมเดิมในบอร์ดจะถูกแทนที่</p>
+<label class="c"><input type="checkbox" id="man"> บอร์ดอยู่ในโหมดรอโปรแกรมแล้ว (กด RESET สองครั้งเร็ว ๆ จนไฟค่อย ๆ สว่างสลับหรี่)</label>
+<button id="go" class="go" disabled>เลือกพอร์ตและลงโปรแกรม</button><progress id="pg" max="100" value="0" hidden></progress><p id="msg" role="status"></p></section>
+<section><details id="ld"><summary>บันทึกการทำงาน</summary><pre id="log"></pre><button id="cp">คัดลอกบันทึก</button></details></section>
+</main><script>
+const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t));
+const PAGE=4096,BUF=0x34,MAX=262144-16384;   // 16 KB แรกของแฟลชเป็นของบูตโหลดเดอร์
+let bin=null,busy=false;
+const log=t=>{$('log').textContent+=new Date().toLocaleTimeString('th-TH')+'  '+t+'\n';$('log').scrollTop=1e9};
+const say=(t,c)=>{$('msg').textContent=t;$('msg').className=c||''};
+const h8=n=>n.toString(16).toUpperCase().padStart(8,'0');
+// ---------- ตรวจไฟล์ก่อนแตะบอร์ด ----------
+const check=b=>{if(b.length<512)return'ไฟล์เล็กเกินไป ไม่น่าใช่โปรแกรม';if(b.length>MAX)return'ไฟล์ใหญ่เกินพื้นที่ของบอร์ด';
+ const v=new DataView(b.buffer,b.byteOffset),sp=v.getUint32(0,true),pc=v.getUint32(4,true);
+ if(sp<0x20000000||sp>0x20008000||sp&3||!(pc&1)||pc<0x100||pc>=0x40000)return'ไฟล์นี้ไม่ใช่โปรแกรมของ UNO R4 เลือกไฟล์ที่ลงท้าย .ino.bin';return''};
+const take=async f=>{if(!f||busy)return;const b=new Uint8Array(await f.arrayBuffer()),e=check(b);bin=e?null:b;$('fi').textContent=f.name+': '+(e||'พร้อมลง ขนาด '+(b.length/1024).toFixed(1)+' KB');$('fi').className=e?'bad':'ok';$('go').disabled=!bin||!navigator.serial;say('')};
+// ถ้ามี R4_LED_Web.bin วางอยู่ข้างหน้านี้ ให้เลือกไว้เลย
+const pack=async()=>{for(const n of['R4_LED_Web.bin','R4_LED_Web.ino.bin'])try{const r=await fetch(n,{cache:'no-cache'});if(!r.ok)continue;const f=new File([await r.arrayBuffer()],n);$('in').hidden=false;$('in').onclick=()=>{$('f').value='';take(f)};if(!bin)await take(f);return}catch(e){}};
+pack();
+$('f').onchange=e=>take(e.target.files[0]);
+$('fl').ondragover=e=>{e.preventDefault();$('fl').classList.add('over')};$('fl').ondragleave=()=>$('fl').classList.remove('over');
+$('fl').ondrop=e=>{e.preventDefault();$('fl').classList.remove('over');take(e.dataTransfer.files[0])};
+// ---------- สายส่งข้อมูล ----------
+class Link{
+ constructor(p){this.p=p;this.rx=[];this.dead=false}
+ async open(baud){await this.p.open({baudRate:baud,bufferSize:16384});this.rd=this.p.readable.getReader();this.wr=this.p.writable.getWriter();
+  this.loop=(async()=>{try{for(;;){const{value,done}=await this.rd.read();if(done)break;this.rx.push(...value)}}catch(e){}this.dead=true})()}
+ async close(){try{await this.rd?.cancel()}catch(e){}await this.loop;try{this.rd?.releaseLock()}catch(e){}try{this.wr?.releaseLock()}catch(e){}try{await this.p.close()}catch(e){}}
+ async send(d){const b=typeof d=='string'?new TextEncoder().encode(d):d;let k;await Promise.race([this.wr.write(b),new Promise((_,n)=>k=setTimeout(()=>n(Error('ส่งข้อมูลไม่ออก')),8000))]).finally(()=>clearTimeout(k))}
+ // รอจนได้คำตอบที่ลงท้ายด้วย \n\r
+ async line(ms){const end=performance.now()+ms;for(;;){for(let i=1;i<this.rx.length;i++)if(this.rx[i-1]==10&&this.rx[i]==13)return String.fromCharCode(...this.rx.splice(0,i+1)).replace(/[\0\r\n]/g,'');
+  if(this.dead)throw Error('บอร์ดหลุดจาก USB');if(performance.now()>end)return null;await sleep(4)}}
+ async ask(c,want,ms){this.rx.length=0;await this.send(c);const r=await this.line(ms);if(r===null)throw Error('บอร์ดไม่ตอบคำสั่ง '+c[0]);if(want&&r[0]!=want)throw Error('บอร์ดตอบคำสั่ง '+c[0]+' ไม่ถูกต้อง: '+r);return r}
+}
+// เปิดพอร์ตที่ 1200 บอดแล้วปิด เป็นสัญญาณให้บอร์ดเข้าโหมดรอโปรแกรม
+const touch=async p=>{log('ส่งสัญญาณ 1200 บอด');await p.open({baudRate:1200});await sleep(100);try{await p.setSignals({dataTerminalReady:false})}catch(e){}await sleep(100);await p.close();await sleep(2500)};
+const same=(a,b)=>a.usbVendorId===b.usbVendorId&&a.usbProductId===b.usbProductId;
+const connect=async p=>{const id=p.getInfo(),list=[p,...(await navigator.serial.getPorts()).filter(q=>q!==p&&id.usbVendorId!==undefined&&same(q.getInfo(),id))];
+ for(const q of list)for(const baud of[921600,230400,115200]){const l=new Link(q);try{await l.open(baud)}catch(e){log('เปิดพอร์ตไม่ได้: '+e.message);break}
+  try{for(const wake of[false,true]){if(wake)await l.send(new Uint8Array([0x80,0x80,0x23]));await sleep(60);l.rx.length=0;await l.send('N#');if(await l.line(700)===null)continue;
+   const v=await l.ask('V#','',1000);log('บูตโหลดเดอร์ที่ '+baud+': '+v);const x=(v.match(/\[Arduino:([A-Z]+)\]/)||[])[1]||'';
+   if(!x.includes('X')||!x.includes('Y'))throw Error('บูตโหลดเดอร์นี้ไม่รองรับ: '+v);return{l,x}}}
+  catch(e){await l.close();throw e}
+  log('ไม่มีคำตอบที่ '+baud);await l.close();await sleep(150)}
+ return null};
+const flash=async(l,x,b,step)=>{
+ if(x.includes('I')){const c=await l.ask('I#','',1000);log('ชิป: '+c);if(!/nRF52840/.test(c))throw Error('ไม่ใช่ UNO R4 WiFi (บอร์ดตอบว่า '+c+')')}
+ step.erased=true;log('ลบโปรแกรมเดิม');await l.ask('X'+h8(0)+'#','X',15000);
+ const n=Math.ceil(b.length/PAGE);log('เขียน '+b.length+' ไบต์ '+n+' ช่วง');
+ for(let i=0;i<n;i++){const d=new Uint8Array(PAGE).fill(255);d.set(b.subarray(i*PAGE,(i+1)*PAGE));
+  await l.send('S'+h8(BUF)+','+h8(PAGE)+'#');await sleep(2);await l.send(d);
+  await l.ask('Y'+h8(BUF)+',0#','Y',5000);await l.ask('Y'+h8(i*PAGE)+','+h8(PAGE)+'#','Y',5000);step((i+1)/n*100)}
+ log('รีเซ็ตบอร์ด');if(x.includes('K')){await l.send('K#');await sleep(200)}return x.includes('K')};
+$('go').onclick=async()=>{if(busy||!bin)return;let p;try{p=await navigator.serial.requestPort()}catch(e){return say('ยังไม่ได้เลือกพอร์ต')}
+ busy=true;$('go').disabled=$('f').disabled=true;$('pg').hidden=false;$('pg').value=0;$('log').textContent='';let c=null;const i=p.getInfo();log('พอร์ต USB '+[i.usbVendorId,i.usbProductId].map(v=>v===undefined?'-':v.toString(16).padStart(4,'0')).join(':'));
+ const step=v=>{$('pg').value=v;say('กำลังเขียน '+Math.round(v)+'% ห้ามถอดสาย')};
+ try{if(!$('man').checked){say('กำลังให้บอร์ดเข้าโหมดรอโปรแกรม');await touch(p)}
+  say('กำลังติดต่อบอร์ด');c=await connect(p);
+  if(!c)throw Error('บอร์ดไม่ตอบ กด RESET สองครั้งเร็ว ๆ ให้ไฟค่อย ๆ สว่างสลับหรี่ ติ๊กช่องด้านบน แล้วลองใหม่');
+  const r=await flash(c.l,c.x,bin,step);say(r?'ส่งโปรแกรมครบแล้ว บอร์ดกำลังเริ่มทำงาน':'ส่งโปรแกรมครบแล้ว กด RESET หนึ่งครั้ง','ok');log('เสร็จ')}
+ catch(e){const m=/open/.test(e.message)?'เปิดพอร์ตไม่ได้ ปิด Serial Monitor หรือโปรแกรมที่ใช้พอร์ตนี้ก่อน':e.message;log('ผิดพลาด: '+e.message);say(m+(step.erased?' โปรแกรมเดิมถูกลบแล้ว กด RESET สองครั้งแล้วลงใหม่ได้':' โปรแกรมเดิมในบอร์ดยังไม่ถูกแก้'),'bad');$('ld').open=true}
+ finally{if(c)await c.l.close();busy=false;$('go').disabled=!bin;$('f').disabled=false}};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('log').textContent);$('cp').textContent='คัดลอกแล้ว'}catch(e){$('cp').textContent='คัดลอกไม่ได้'}setTimeout(()=>$('cp').textContent='คัดลอกบันทึก',1500)};
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
+if(!navigator.serial)$('no').hidden=false;
+</script></body></html>
