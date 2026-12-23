@@ -11,6 +11,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input:focus-vi
 .go{width:100%;background:#ffc145;border-color:#ffc145;color:#0b2b2a;margin-top:8px}button:disabled{opacity:.45}[hidden]{display:none!important}
 progress{width:100%;height:18px;margin-top:12px;accent-color:#ffc145}#msg{font-size:18px}.bad{color:#ff9c94}.ok{color:#8ff0b8}
 pre{background:#051a1a;border-radius:10px;padding:10px;font-size:13px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}label.c{display:block;margin-top:10px}
+.st{margin:8px 0;padding-left:24px}.st li{margin:8px 0}.st a{color:#ffc145}.st button{min-height:40px;margin-top:4px}summary{cursor:pointer;padding:6px 0}
 </style></head><body><main>
 <a href="./">กลับหน้าสั่งไฟ</a>
 <h1>ลงโปรแกรมผ่าน USB</h1><p>เลือกไฟล์ .bin แล้วส่งลงบอร์ด UNO R4 WiFi จากเบราว์เซอร์</p>
@@ -20,6 +21,16 @@ pre{background:#051a1a;border-radius:10px;padding:10px;font-size:13px;max-height
 <section><h2>2. ลงบอร์ด</h2><p>เสียบสาย USB และปิด Serial Monitor ก่อน โปรแกรมเดิมในบอร์ดจะถูกแทนที่</p>
 <label class="c"><input type="checkbox" id="man"> บอร์ดอยู่ในโหมดรอโปรแกรมแล้ว (กด RESET สองครั้งเร็ว ๆ จนไฟค่อย ๆ สว่างสลับหรี่)</label>
 <button id="go" class="go" disabled>เลือกพอร์ตและลงโปรแกรม</button><progress id="pg" max="100" value="0" hidden></progress><p id="msg" role="status"></p></section>
+<section id="s3"><h2>3. หลังลงครั้งแรก ต่อผ่าน Hotspot ของบอร์ด</h2><p>ใช้กับโปรแกรมที่มากับแอป (R4_LED_Web.bin) บอร์ดยังไม่รู้จัก WiFi บ้าน จึงปล่อย Hotspot ให้ต่อก่อน</p><ol class="st">
+<li>เสียบไฟให้บอร์ด ไฟจะติดทุกดวงราว 1 วินาทีแล้วดับ รอต่ออีกประมาณ 10 วินาที</li>
+<li>เปิดการตั้งค่า WiFi ของมือถือหรือคอม แล้วต่อ Hotspot ของบอร์ด<br>ชื่อ <b>R4-Matrix</b><br>รหัส <b>ledtest1234</b> <button id="gp" type="button">คัดลอกรหัส</button></li>
+<li>ถ้าเครื่องเตือนว่าไม่มีอินเทอร์เน็ต ให้เลือกเชื่อมต่อต่อไป ถ้าเปิดหน้าถัดไปไม่ขึ้น ให้ปิดเน็ตมือถือชั่วคราว</li>
+<li>เปิด <a href="http://192.168.4.1/" target="_blank" rel="noopener">http://192.168.4.1</a> ใช้สั่งไฟได้ทันที</li>
+<li>ถ้าจะใช้ WiFi บ้าน กด <b>WiFi</b> ในหน้านั้น แล้วกด <b>ค้นหาเครือข่าย</b> ระหว่างนี้ Hotspot จะหายไปครู่หนึ่ง ถ้าเครื่องหลุดให้ต่อ R4-Matrix ใหม่</li>
+<li>เลือก WiFi บ้าน (คลื่น 2.4 GHz) ใส่รหัส แล้วกด <b>เชื่อมต่อ</b> เมื่อต่อได้ เลข IP ใหม่จะวิ่งบนแผงไฟ</li>
+<li>ย้ายมือถือหรือคอมกลับไปต่อ WiFi บ้านวงเดียวกัน เปิดแอปนี้ แล้วกด <b>ค้นหาบอร์ด</b></li>
+</ol>
+<p>ทำครั้งเดียว ครั้งต่อไปบอร์ดจะต่อ WiFi บ้านเอง ถ้าต่อไม่ได้ Hotspot R4-Matrix จะกลับมาให้ตั้งค่าใหม่</p></section>
 <section><details id="ld"><summary>บันทึกการทำงาน</summary><pre id="log"></pre><button id="cp">คัดลอกบันทึก</button></details></section>
 </main><script>
 const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t));
@@ -76,10 +87,11 @@ $('go').onclick=async()=>{if(busy||!bin)return;let p;try{p=await navigator.seria
  try{if(!$('man').checked){say('กำลังให้บอร์ดเข้าโหมดรอโปรแกรม');await touch(p)}
   say('กำลังติดต่อบอร์ด');c=await connect(p);
   if(!c)throw Error('บอร์ดไม่ตอบ กด RESET สองครั้งเร็ว ๆ ให้ไฟค่อย ๆ สว่างสลับหรี่ ติ๊กช่องด้านบน แล้วลองใหม่');
-  const r=await flash(c.l,c.x,bin,step);say(r?'ส่งโปรแกรมครบแล้ว บอร์ดกำลังเริ่มทำงาน':'ส่งโปรแกรมครบแล้ว กด RESET หนึ่งครั้ง','ok');log('เสร็จ')}
+  const r=await flash(c.l,c.x,bin,step);say(r?'ส่งโปรแกรมครบแล้ว บอร์ดกำลังเริ่มทำงาน ทำต่อที่ข้อ 3':'ส่งโปรแกรมครบแล้ว กด RESET หนึ่งครั้ง','ok');log('เสร็จ')}
  catch(e){const m=/open/.test(e.message)?'เปิดพอร์ตไม่ได้ ปิด Serial Monitor หรือโปรแกรมที่ใช้พอร์ตนี้ก่อน':e.message;log('ผิดพลาด: '+e.message);say(m+(step.erased?' โปรแกรมเดิมถูกลบแล้ว กด RESET สองครั้งแล้วลงใหม่ได้':' โปรแกรมเดิมในบอร์ดยังไม่ถูกแก้'),'bad');$('ld').open=true}
  finally{if(c)await c.l.close();busy=false;$('go').disabled=!bin;$('f').disabled=false}};
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('log').textContent);$('cp').textContent='คัดลอกแล้ว'}catch(e){$('cp').textContent='คัดลอกไม่ได้'}setTimeout(()=>$('cp').textContent='คัดลอกบันทึก',1500)};
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
+$('gp').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('ledtest1234')}catch(e){ok=false}$('gp').textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>$('gp').textContent='คัดลอกรหัส',1500)};
 if(!navigator.serial)$('no').hidden=false;
 </script></body></html>

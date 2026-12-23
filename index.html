@@ -27,12 +27,23 @@ input[type=text],input[type=password]{font:inherit;width:100%;height:46px;border
 #nl button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:6px;text-align:left;align-items:center;overflow-wrap:anywhere}#nl button.on{background:#ffc145}
 .found a{display:block;padding:12px 14px;margin-top:8px;border-radius:12px;background:#ffc145;color:#0b2b2a;text-decoration:none;overflow-wrap:anywhere}
 #nl small{flex:none}.ex{display:flex;align-items:center;gap:8px;margin-top:6px}.ex span{flex:1;overflow-wrap:anywhere}.ex button{flex:none}#tm{margin:8px 0;color:#ffc145}#wm{color:#ffc145}ol{margin:8px 0;padding-left:22px}
+.st{margin:8px 0;padding-left:24px}.st li{margin:8px 0}.st a{color:#ffc145}.st button{min-height:40px;margin-top:4px}summary{cursor:pointer;padding:6px 0}
 </style></head><body><main>
 <header><h1>i-Duino R4 WiFi</h1><span id="st" role="status">ยังไม่ได้เชื่อมต่อ</span></header>
 <div class="r" style="margin-top:12px"><button id="fb">ค้นหาบอร์ด</button><button id="wb">ตั้งค่า WiFi</button><button id="ib">ติดตั้งแอป</button></div>
 <section class="box" id="fx" hidden><h2>ค้นหาบอร์ดในวงแลน</h2><p id="fm" role="status"></p><div class="found" id="fl"></div><button id="fs" style="margin-top:10px">หยุดค้นหา</button>
 <label for="ip">หรือพิมพ์เลข IP ของบอร์ด</label><input id="ip" type="text" inputmode="decimal" placeholder="192.168.4.1" autocomplete="off"><button id="ig" class="go">เชื่อมต่อ</button></section>
 <section class="box" id="ix" hidden><h2>ติดตั้งบนเครื่องนี้</h2><ol id="il"></ol><p id="in"></p></section>
+<details class="box" id="gx"><summary>ใช้งานครั้งแรก ต่อผ่าน Hotspot ของบอร์ด</summary><ol class="st">
+<li>เสียบไฟให้บอร์ด ไฟจะติดทุกดวงราว 1 วินาทีแล้วดับ รอต่ออีกประมาณ 10 วินาที</li>
+<li>เปิดการตั้งค่า WiFi ของมือถือหรือคอม แล้วต่อ Hotspot ของบอร์ด<br>ชื่อ <b>R4-Matrix</b><br>รหัส <b>ledtest1234</b> <button id="gp" type="button">คัดลอกรหัส</button></li>
+<li>ถ้าเครื่องเตือนว่าไม่มีอินเทอร์เน็ต ให้เลือกเชื่อมต่อต่อไป ถ้าเปิดหน้าถัดไปไม่ขึ้น ให้ปิดเน็ตมือถือชั่วคราว</li>
+<li>เปิด <a href="http://192.168.4.1/" target="_blank" rel="noopener">http://192.168.4.1</a> ใช้สั่งไฟได้ทันที</li>
+<li>ถ้าจะใช้ WiFi บ้าน กด <b>WiFi</b> ในหน้านั้น แล้วกด <b>ค้นหาเครือข่าย</b> ระหว่างนี้ Hotspot จะหายไปครู่หนึ่ง ถ้าเครื่องหลุดให้ต่อ R4-Matrix ใหม่</li>
+<li>เลือก WiFi บ้าน (คลื่น 2.4 GHz) ใส่รหัส แล้วกด <b>เชื่อมต่อ</b> เมื่อต่อได้ เลข IP ใหม่จะวิ่งบนแผงไฟ</li>
+<li>ย้ายมือถือหรือคอมกลับไปต่อ WiFi บ้านวงเดียวกัน เปิดแอปนี้ แล้วกด <b>ค้นหาบอร์ด</b></li>
+</ol>
+<p>ทำครั้งเดียว ครั้งต่อไปบอร์ดจะต่อ WiFi บ้านเอง ถ้าต่อไม่ได้ Hotspot R4-Matrix จะกลับมาให้ตั้งค่าใหม่</p></details>
 <div id="pcb"><div id="g"></div></div>
 <h2>วาดเอง แตะหรือลากบนแผงไฟ</h2>
 <div class="r"><button id="all">เปิดหมด</button><button id="none">ปิดหมด</button><button id="inv">สลับติดดับ</button></div>
@@ -137,6 +148,8 @@ right().then(p=>{const old=last();if(old)$('ip').value=old;
  if(p=='granted'&&old)return use(old,true);
  $('fx').hidden=false;$('fs').textContent='ค้นหาบอร์ด';
  $('fm').textContent=p=='none'?'เบราว์เซอร์นี้อาจคุยกับบอร์ดไม่ได้ ใช้ Chrome หรือ Edge รุ่น 142 ขึ้นไป ส่วน iPhone ให้เปิดหน้าเว็บของบอร์ดแทน':p=='denied'?'สิทธิ์เครือข่ายในพื้นที่ถูกปิดไว้ เปิดได้ที่การตั้งค่าไซต์ของเบราว์เซอร์':'กดค้นหา แล้วกดอนุญาตเมื่อเบราว์เซอร์ถามเรื่องอุปกรณ์ในเครือข่าย'});
+$('gp').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('ledtest1234')}catch(e){ok=false}$('gp').textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>$('gp').textContent='คัดลอกรหัส',1500)};
+if(!last())$('gx').open=true;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // ---------- ติดตั้ง ----------
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('ib').className='on'});addEventListener('appinstalled',()=>{$('ib').hidden=true;$('ix').hidden=true});
