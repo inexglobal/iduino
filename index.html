@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>i-Duino R4 WiFi</title>
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b2b2a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="i-Duino R4 WiFi">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b2b2a;color:#eef4fb;font:16px/1.45 system-ui,"Noto Sans Thai",sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:clamp(21px,6.2vw,28px);margin:0;color:#ffc145;white-space:nowrap}
+#st{font-size:13px;white-space:nowrap;padding:5px 12px;border-radius:99px;background:#ffc145;color:#0b2b2a}
+#st.bad{background:#4a1f2b;color:#ff9c94}
+#pcb{background:#051a1a;border-radius:20px;padding:14px;margin:14px 0;box-shadow:0 6px 0 #17605b}
+#g{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+#g i{aspect-ratio:1;border-radius:24%;background:#1b4644;pointer-events:none}
+#g i.on{background:#ff6350;box-shadow:0 0 9px #ff4b3e}
+h2{font-size:18px;margin:18px 0 8px}
+.r{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.r.two{grid-template-columns:repeat(2,1fr)}
+button{font:inherit;min-height:46px;border:2px solid #2c7a73;border-radius:12px;background:#113c3a;color:#eef4fb;padding:4px 8px}
+button:active,button.on{background:#ffc145;border-color:#ffc145;color:#0b2b2a}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label{display:block;margin-top:14px}input[type=range]{width:100%;height:36px;accent-color:#ffc145}
+input[type=text],input[type=password]{font:inherit;width:100%;height:46px;border:2px solid #2c7a73;border-radius:12px;background:#051a1a;color:#eef4fb;padding:0 12px}
+.box{background:#113c3a;border-radius:16px;padding:14px;margin-top:10px}.box[hidden]{display:none}.box h2{margin-top:0}.box p{margin:8px 0}
+.box button{background:#0b2b2a}.box .go{background:#ffc145;border-color:#ffc145;color:#0b2b2a;width:100%;margin-top:12px}
+#nl button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:6px;text-align:left;align-items:center;overflow-wrap:anywhere}#nl button.on{background:#ffc145}
+.found a{display:block;padding:12px 14px;margin-top:8px;border-radius:12px;background:#ffc145;color:#0b2b2a;text-decoration:none;overflow-wrap:anywhere}
+#nl small{flex:none}.ex{display:flex;align-items:center;gap:8px;margin-top:6px}.ex span{flex:1;overflow-wrap:anywhere}.ex button{flex:none}#tm{margin:8px 0;color:#ffc145}#wm{color:#ffc145}ol{margin:8px 0;padding-left:22px}
+</style></head><body><main>
+<header><h1>i-Duino R4 WiFi</h1><span id="st" role="status">ยังไม่ได้เชื่อมต่อ</span></header>
+<div class="r" style="margin-top:12px"><button id="fb">ค้นหาบอร์ด</button><button id="wb">ตั้งค่า WiFi</button><button id="ib">ติดตั้งแอป</button></div>
+<section class="box" id="fx" hidden><h2>ค้นหาบอร์ดในวงแลน</h2><p id="fm" role="status"></p><div class="found" id="fl"></div><button id="fs" style="margin-top:10px">หยุดค้นหา</button>
+<label for="ip">หรือพิมพ์เลข IP ของบอร์ด</label><input id="ip" type="text" inputmode="decimal" placeholder="192.168.4.1" autocomplete="off"><button id="ig" class="go">เชื่อมต่อ</button></section>
+<section class="box" id="ix" hidden><h2>ติดตั้งบนเครื่องนี้</h2><ol id="il"></ol><p id="in"></p></section>
+<div id="pcb"><div id="g"></div></div>
+<h2>วาดเอง แตะหรือลากบนแผงไฟ</h2>
+<div class="r"><button id="all">เปิดหมด</button><button id="none">ปิดหมด</button><button id="inv">สลับติดดับ</button></div>
+<h2>ข้อความวิ่ง</h2><input id="tx" type="text" maxlength="100" placeholder="พิมพ์ข้อความ ไทยหรืออังกฤษ" aria-label="ข้อความวิ่ง" autocomplete="off">
+<div class="r two" style="margin-top:8px"><button id="tg">แสดงข้อความ</button><button id="tc">ล้างช่องพิมพ์</button></div><p id="tm" role="status"></p>
+<details><summary>ตัวอย่างข้อความ</summary><div id="te"></div></details>
+<h2>ลวดลายสำเร็จรูป</h2><div class="r two" id="ps"></div>
+<label for="sp">ความเร็วภาพเคลื่อนไหว <span id="sv"></span></label><input id="sp" type="range" min="60" max="600" step="20" value="440">
+</main><script>
+const $=i=>document.getElementById(i),W=12,H=8;
+const mk=f=>Array.from({length:96},(_,i)=>f(i%W,i/W|0)?1:0);
+const art=s=>mk((x,y)=>(s[y]||'')[x]=='#');
+const seq=(n,f)=>Array.from({length:n},(_,t)=>mk((x,y)=>f(x,y,t)));
+const edge=(x,y)=>y==0?x:x==11?11+y:y==7?18+11-x:x==0?29+7-y:-1;
+const fish=['...###...#','.#####.##','#.########','#########','.#####.##','...###...#'];
+const PAT=[
+['หัวใจเต้น',[art(['','..##...##','.####.####','.#########','..#######','...#####','....###','.....#']),art(['','','...##.##','...#####','....###','.....#'])]],
+['หน้ายิ้ม',[art(['...######','..#......#','.#..#..#..#','.#........#','.#.#....#.#','.#..####..#','..#......#','...######'])]],
+['ทักทาย HI',[art(['','.#...#.###','.#...#..#','.#####..#','.#...#..#','.#...#..#','.#...#.###'])]],
+['ดาววิบวับ',seq(6,(x,y,t)=>(x*7+y*13+x*y*3+t*5)%11<2)],
+['คลื่น',seq(12,(x,y,t)=>y>=Math.round(3.5+2.4*Math.sin((x+t)*Math.PI/6)))],
+['ปลาว่าย',seq(22,(x,y,t)=>(fish[y-1]||'')[x-11+t]=='#')],
+['ลูกศรวิ่ง',seq(6,(x,y,t)=>{const d=y<4?y:7-y;return((x-d-t)%6+6)%6<2})],
+['ไฟวิ่งรอบขอบ',seq(4,(x,y,t)=>{const e=edge(x,y);return e>=0&&((e-t)%4+4)%4<2})],
+['ตารางสลับ',seq(2,(x,y,t)=>(x+y+t)%2)],
+['ไล่แถวหาดวงเสีย',seq(20,(x,y,t)=>t<8?y==t:x==t-8)]];
+let cur=mk(()=>0),play=null,tick=0,timer=0,pi=-1,busy=false,next=null,paint=null,strip=null;
+$('g').innerHTML='<i></i>'.repeat(96);const dots=[...$('g').children];
+$('ps').innerHTML=PAT.map((p,i)=>'<button data-i="'+i+'">'+p[0]+'</button>').join('');
+const show=()=>dots.forEach((d,i)=>d.className=cur[i]?'on':'');
+const hex=a=>{let s='';for(let i=0;i<96;i+=4)s+=(a[i]*8+a[i+1]*4+a[i+2]*2+a[i+3]).toString(16);return s};
+const ms=()=>660-$('sp').value,step=()=>strip?Math.round(ms()/2):ms();
+const state=(ok,t)=>{$('st').className=ok?'':'bad';$('st').textContent=t};
+let host='';
+const get=u=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),4000);return fetch('http://'+host+u,{signal:c.signal,cache:'no-store',targetAddressSpace:'local'}).then(r=>{if(!r.ok)throw 0;return r.text()}).finally(()=>clearTimeout(k))};
+// ส่งทีละคำสั่ง ถ้าลากเร็วจะส่งเฉพาะภาพล่าสุด
+const send=async()=>{if(!host)return state(0,'ยังไม่ได้เลือกบอร์ด');next=strip?'/text?d='+step()+'&c='+strip.map(v=>(v+256).toString(16).slice(1)).join(''):'/set?d='+ms()+'&f='+(play||[cur]).map(hex).join('.');if(busy)return;busy=true;
+ while(next){const u=next;next=null;try{await get(u);state(1,'ส่งถึงบอร์ดแล้ว')}catch(e){state(0,'ติดต่อบอร์ดไม่ได้')}}busy=false};
+const run=()=>{clearInterval(timer);if(play&&play.length>1)timer=setInterval(()=>{tick=(tick+1)%play.length;cur=[...play[tick]];show()},step())};
+const mark=()=>[...$('ps').children].forEach((b,i)=>b.className=i==pi?'on':'');
+const still=a=>{play=strip=null;pi=-1;clearInterval(timer);cur=a;show();mark();send()};
+$('all').onclick=()=>still(mk(()=>1));$('none').onclick=()=>still(mk(()=>0));$('inv').onclick=()=>still(cur.map(v=>1-v));
+$('ps').onclick=e=>{const b=e.target.closest('button');if(!b)return;pi=+b.dataset.i;strip=null;play=PAT[pi][1];tick=0;cur=[...play[0]];show();mark();run();send()};
+const speed=()=>$('sv').textContent='('+ms()+' มิลลิวินาทีต่อภาพ)';
+$('sp').oninput=speed;$('sp').onchange=()=>{run();if(play)send()};speed();
+const cell=e=>{const r=$('g').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);return x<0||y<0||x>=W||y>=H?-1:y*W+x};
+const put=e=>{const i=cell(e);if(i>=0&&cur[i]!=paint){cur[i]=paint;still(cur)}};
+$('g').onpointerdown=e=>{const i=cell(e);if(i<0)return;paint=1-cur[i];$('g').setPointerCapture(e.pointerId);put(e)};
+$('g').onpointermove=e=>{if(paint!==null)put(e)};
+$('g').onpointerup=$('g').onpointercancel=()=>{paint=null};
+// ---------- ข้อความวิ่ง ----------
+// ตัวอักษร 5x7 จุด: 7 แถว แถวละ 1 หลักฐาน 32
+const FONT={};
+const setFont=t=>t.split(' ').forEach(g=>{const a=[...g];FONT[a[0]]=a.slice(1).map(c=>parseInt(c,32))});
+setFont('Aehhvhhh Buhhuhhu Cehggghe Duhhhhhu Evgguggv Fvgguggg Gehgnhhf Hhhhvhhh Ie44444e J72222ic Khikokih Lggggggv Mhrllhhh Nhhpljhh Oehhhhhe Puhhuggg Qehhhlid Ruhhukih Sfgge11u Tv444444 Uhhhhhhe Vhhhhha4 Whhhllla Xhha4ahh Yhhha444 Zv1248gv 0ehjlphe 14c4444e 2eh1248v 3v2421he 426aiv22 5vgu11he 668guhhe 7v124888 8ehhehhe 9ehhf12c a00e1fhf bggmphhu c00egghe d11djhhf e00ehvge f698s888 g0fhhf1e hggmphhh i40c444e j20622ic kggikoki lc44444e m00qllhh n00mphhh o00ehhhe p00uhugg q00djf11 r00mpggg s00ege1u t88s8896 u00hhhjd v00hhha4 w00hhlla x00ha4ah y00hhf1e z00v248v !4444404 ?eh12404 .00000cc ,0000c48 :0cc0cc0 ;0cc0c48 -000v000 +044v440 =00v0v00 /01248g0 %op248j3 (2488842 )8422248 &cik8lid *04lel40 #aavavaa @eh1dlle _000000v <248g842 >8421248 $4fke5u4 ♥0avve40 °ciic000 ฿4ululu4 →042v240 ★44veeah');
+const glyph=c=>{const r=FONT[c],o=[];for(let x=4;x>=0;x--){let v=0;r.forEach((b,y)=>{if(b>>x&1)v|=1<<y});o.push(v)}while(o[0]===0)o.shift();while(o[o.length-1]===0)o.pop();return o};
+// อักษรนอกชุด เช่น ภาษาไทย วาดด้วยฟอนต์ของเครื่องแล้วย่อเหลือสูง 8 จุด
+const paintText=t=>{const Z=12,c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),F='600 100px "Noto Sans Thai",Thonburi,"Leelawadee UI",Tahoma,sans-serif';g.font=F;
+ const m=g.measureText(t),up=m.actualBoundingBoxAscent,h=up+m.actualBoundingBoxDescent;if(!(h>0))return[0,0];const k=8*Z/Math.max(h,60),l=m.actualBoundingBoxLeft,w=Math.max(1,Math.ceil((l+m.actualBoundingBoxRight)*k*1.12/Z));
+ c.width=w*Z;c.height=8*Z;g.font=F;g.setTransform(k*1.12,0,0,k,l*k*1.12,up*k);g.fillText(t,0,0);const d=g.getImageData(0,0,w*Z,8*Z).data,o=[];
+ for(let x=0;x<w;x++){let v=0;for(let y=0;y<8;y++){let n=0;for(let b=0;b<Z;b++)for(let a=0;a<Z;a++)n+=d[((y*Z+b)*w*Z+x*Z+a)*4+3];if(n/(Z*Z*255)>.42)v|=1<<y}o.push(v)}return o};
+const toStrip=t=>{const o=[];for(const p of t.match(/[\u0e00-\u0e3e\u0e40-\u0e7f]+|[^]/gu)||[]){if(p==' '){o.push(0,0,0);continue}o.push(...(FONT[p]?glyph(p):paintText(p)),0)}o.pop();return o};
+const roll=a=>{strip=a;pi=-1;mark();play=Array.from({length:a.length+12},(_,t)=>mk((x,y)=>(a[x+t-12]||0)>>y&1));tick=0;cur=[...play[0]];show();run()};
+const text=()=>{const t=$('tx').value.trim();if(!t)return $('tm').textContent='พิมพ์ข้อความก่อน';const a=toStrip(t);if(a.length>640)return $('tm').textContent='ข้อความยาวเกินไป ลดลงอีกนิด';$('tm').textContent='';roll(a);send()};
+const EX=['HELLO i-Duino','WELCOME','THANK YOU','OPEN 9:00-18:00','SALE 50%','HAPPY NEW YEAR 2027','I ♥ ARDUINO','TEMP 28°C','สวัสดี','ยินดีต้อนรับ','ขอบคุณ','ทดสอบ 1 2 3'];
+$('te').innerHTML=EX.map((t,i)=>'<div class="ex"><span>'+t+'</span><button data-c="'+i+'">คัดลอก</button><button data-u="'+i+'">ใช้เลย</button></div>').join('');
+// หน้าเว็บบนบอร์ดไม่มี HTTPS จึงต้องมีวิธีคัดลอกสำรอง
+const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}};
+$('te').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.u){$('tx').value=EX[b.dataset.u];text();return}const ok=await copy(EX[b.dataset.c]);b.textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>b.textContent='คัดลอก',1500)};
+$('tg').onclick=text;$('tx').onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)text()};$('tc').onclick=()=>{$('tx').value='';$('tx').focus()};
+// ดึงภาพที่บอร์ดแสดงอยู่ตอนเปิดหน้า
+const pull=()=>get('/state').then(t=>{clearInterval(timer);strip=null;if(t[0]=='T'){roll(t.slice(1).match(/../g).map(h=>parseInt(h,16)));state(1,'เชื่อมต่อแล้ว');return}const f=t.trim().split('.').map(s=>[...s].flatMap(c=>{const v=parseInt(c,16);return[v>>3&1,v>>2&1,v>>1&1,v&1]}));cur=[...f[0]];clearInterval(timer);play=null;pi=-1;mark();if(f.length>1){play=f;run()}show();state(1,'เชื่อมต่อแล้ว')}).catch(()=>state(0,'ติดต่อบอร์ดไม่ได้'));
+// ---------- ค้นหาบอร์ดในวงแลน ----------
+const NETS=['192.168.1','192.168.0','192.168.100','192.168.2','192.168.10','192.168.4','172.20.10','10.0.0'];
+const PRE=/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3}){1,2}$/;
+let hunt=0;
+const who=async ip=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),2000);try{const r=await(await fetch('http://'+ip+'/who',{signal:c.signal,cache:'no-store',targetAddressSpace:'local'})).json();return r.r4led===1?{ip,id:String(r.id).slice(0,8)}:null}catch(e){return null}finally{clearTimeout(k)}};
+const last=()=>{try{return localStorage.getItem('r4ip')||''}catch(e){return''}};
+const keep=ip=>{try{localStorage.setItem('r4ip',ip)}catch(e){}};
+// ถามทีละ 40 ที่อยู่ ไล่ทีละวงแลน หยุดเมื่อเจอ
+const search=async(first,tell,found)=>{const me=++hunt,old=last(),seen=new Set(),cut=a=>a.split('.').slice(0,3).join('.');
+ const all=[...new Set([...first,cut(old),...NETS])].filter(a=>PRE.test(a)&&a.split('.').length==3&&a.split('.').every(n=>+n<256));
+ const hit=b=>{if(b&&me==hunt&&!seen.has(b.ip)){seen.add(b.ip);keep(b.ip);found(b)}};
+ if(PRE.test(cut(old)))hit(await who(old));
+ for(const net of all){let n=1,done=0;
+  await Promise.all(Array.from({length:40},async()=>{while(n<255&&me==hunt){const b=await who(net+'.'+n++);hit(b);done++;if(me==hunt)tell('กำลังค้นหาในวง '+net+'.x '+Math.round(done/2.54)+'%')}}));
+  if(me!=hunt)return seen.size;if(seen.size)break}
+ tell(seen.size?'พบ '+seen.size+' บอร์ด แตะเพื่อเปิด':'ไม่พบบอร์ด ตรวจว่าเครื่องนี้ต่อ WiFi เดียวกับบอร์ด หรือดูเลขที่วิ่งบนแผงไฟ');return seen.size};
+const card=(list,b)=>{const a=document.createElement('a');a.href='http://'+b.ip+'/';a.textContent='i-Duino R4 WiFi รหัส '+b.id+'  '+b.ip;list.append(a)};
+const look=()=>{$('fx').hidden=false;$('fl').textContent='';$('fs').textContent='หยุดค้นหา';
+ return search([],t=>$('fm').textContent=t,b=>{card($('fl'),b);const a=$('fl').lastChild;a.onclick=e=>{e.preventDefault();use(b.ip)};if(!host)use(b.ip,true)}).then(n=>{if($('fm').textContent.indexOf('กำลัง')<0)$('fs').textContent='ค้นหาอีกครั้ง';return n})};
+const quit=()=>{hunt++;$('fm').textContent='หยุดแล้ว';$('fs').textContent='ค้นหาอีกครั้ง'};
+$('fs').onclick=()=>$('fs').textContent=='หยุดค้นหา'?quit():look();
+// ---------- เลือกบอร์ด ----------
+const IP=/^(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/;
+const use=(ip,stay)=>{host=ip;keep(ip);$('ip').value=ip;if(!stay){quit();$('fx').hidden=true}state(1,'กำลังเชื่อมต่อ');return pull()};
+$('fb').onclick=()=>{const open=$('fx').hidden;$('ix').hidden=true;if(open){host='';look()}else{quit();$('fx').hidden=true}};
+$('ig').onclick=()=>{const v=$('ip').value.trim();if(!IP.test(v)||v.split('.').some(n=>+n>255)){$('fm').textContent='ใส่เลข IP ในวงแลน เช่น 192.168.1.45';return}use(v)};
+$('wb').onclick=()=>{$('ix').hidden=true;$('fx').hidden=false;$('fm').textContent=host?'':'เลือกบอร์ดก่อน ถ้าต่อ WiFi R4-Matrix อยู่ ใช้ปุ่มด้านล่าง';$('fl').textContent='';const a=document.createElement('a');a.href='http://'+(host||'192.168.4.1')+'/';a.target='_blank';a.rel='noopener';a.textContent='เปิดหน้าตั้งค่า WiFi ของบอร์ด '+(host||'192.168.4.1');$('fl').append(a)};
+const right=async()=>{for(const name of['local-network','local-network-access'])try{return(await navigator.permissions.query({name})).state}catch(e){}return'none'};
+right().then(p=>{const old=last();if(old)$('ip').value=old;
+ if(p=='granted'&&old)return use(old,true);
+ $('fx').hidden=false;$('fs').textContent='ค้นหาบอร์ด';
+ $('fm').textContent=p=='none'?'เบราว์เซอร์นี้อาจคุยกับบอร์ดไม่ได้ ใช้ Chrome หรือ Edge รุ่น 142 ขึ้นไป ส่วน iPhone ให้เปิดหน้าเว็บของบอร์ดแทน':p=='denied'?'สิทธิ์เครือข่ายในพื้นที่ถูกปิดไว้ เปิดได้ที่การตั้งค่าไซต์ของเบราว์เซอร์':'กดค้นหา แล้วกดอนุญาตเมื่อเบราว์เซอร์ถามเรื่องอุปกรณ์ในเครือข่าย'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// ---------- ติดตั้ง ----------
+let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('ib').className='on'});addEventListener('appinstalled',()=>{$('ib').hidden=true;$('ix').hidden=true});
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('ib').hidden=true;
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
+const STEP=ios?['เปิดหน้านี้ใน Safari','กดปุ่มแชร์','เลือก เพิ่มไปยังหน้าจอโฮม แล้วกด เพิ่ม']
+:/Android/.test(ua)?['เปิดหน้านี้ใน Chrome','กดเมนูสามจุดมุมขวาบน','เลือก เพิ่มลงในหน้าจอหลัก แล้วกด ติดตั้ง']
+:/Edg\//.test(ua)?['กดเมนูสามจุดมุมขวาบน','เลือก แอป (Apps)','เลือก ติดตั้งไซต์นี้เป็นแอป']
+:/Chrome/.test(ua)?['กดเมนูสามจุดมุมขวาบน','เลือก แคสต์ บันทึก และแชร์','เลือก ติดตั้งหน้าเว็บเป็นแอป']
+:/Mac/.test(ua)&&/Safari/.test(ua)?['เปิดเมนู ไฟล์','เลือก เพิ่มไปยัง Dock']:['เปิดหน้านี้ใน Chrome หรือ Edge','เปิดเมนูสามจุด แล้วเลือกติดตั้งหน้าเว็บเป็นแอป'];
+$('il').innerHTML=STEP.map(t=>'<li>'+t+'</li>').join('');
+$('in').textContent='ติดตั้งแล้วแอปเปิดได้แม้ไม่มีอินเทอร์เน็ต แต่ต้องอยู่ WiFi เดียวกับบอร์ด';
+$('ib').onclick=()=>{if(ask){const a=ask;ask=null;a.prompt();return}$('ix').hidden=!$('ix').hidden};
+</script></body></html>
